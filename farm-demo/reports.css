@@ -1,0 +1,40 @@
+[hidden]{display:none!important}
+#reports{max-width:970px;margin:auto}
+.reportTitle h1{font-size:2.2rem}
+#controls{display:grid;grid-template-columns:1.5fr 1fr 1fr auto;align-items:end;gap:14px;margin:18px 0 24px}
+#controls label{font-size:.9rem;font-weight:600;min-width:0}
+#controls select,input[type=date]{width:100%;min-width:0;height:48px;margin-top:6px;font:inherit;background:white;border-radius:9px;border:1px solid #d7ded7;color:inherit;padding-left:12px}
+input[type=date]{padding-right:10px}
+#controls button{height:48px}
+#rangeError:not(:empty){color:#93381c;margin-bottom:16px}
+#reportName{margin:7px 0}
+#paper .toolbar{padding:26px}
+#reportNote{padding:20px 24px;border-top:1px solid #dde5dc;font-size:.91rem}
+#sheet{overflow:auto}
+#sheet :is(td,th){display:table-cell;padding:12px 20px;color:inherit;font-weight:400}
+#sheet :is(td,th):not(:first-child){text-align:right;font-variant-numeric:tabular-nums}
+#sheet th,#sheet .total td{font-weight:650;background:#edf3ed}
+#sheet .loss{color:#993f14}
+#sheet .empty{padding:18px 24px}
+@media(max-width:800px){
+#controls{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#controls label:first-child,#controls button{grid-column:1/-1}
+#paper .toolbar, .toolbar:has(#openReports){flex-wrap:wrap;gap:14px;padding:16px}
+.toolbar .actions{gap:8px}
+#sheet :is(td,th){padding:10px 5px;font-size:.84rem}
+#sheet td:first-child{white-space:normal}
+#sheet td:not(:first-child){white-space:nowrap}
+#reportNote{padding:14px}
+.reportTitle h1{font-size:1.8rem}
+}
+@media print{
+body:has(#reports:not([hidden])) :is(header,footer,#controls,.reportTitle,.actions,#notice){display:none}
+body,main.wrap,#reports,#paper,#sheet{width:100%;max-width:none;overflow:visible;background:white;border:none;box-shadow:none;padding:0}
+#sheet :is(td,th){font-size:10pt;padding:6pt}
+#paper tr,#reportNote{break-inside:avoid}
+#paper .toolbar{padding:0 0 14pt}
+}
+.mock{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 20px;background:#e7efe4;border-radius:12px;margin-bottom:18px;font-size:.96rem}
+.mock a{color:#174b32;font-weight:600}
+@media(max-width:700px){.mock{padding:12px;gap:6px;font-size:.9rem}.brand{flex-wrap:wrap}.toolbar:has(#openReports) .actions{flex-wrap:wrap}}
+@media print{.mock a{display:none}.mock{padding:0;font-size:10pt}}
