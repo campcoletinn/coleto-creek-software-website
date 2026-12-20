@@ -66,6 +66,7 @@ function runReport(){
  '<table><thead><tr>'+r.headers.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+
  r.lines.map(l=>'<tr class="'+(l.total?'total':'')+'">'+l.cells.map(c=>'<td class="'+(c.startsWith('-$')?'loss':'')+'">'+c+'</td>').join('')+'</tr>').join('')+'</tbody></table>'
  paper.hidden=false
+ window.countDemoAction?.("report")
 }
 openReports.onclick=()=>{
  dashboard.hidden=true;reports.hidden=false
@@ -82,7 +83,7 @@ pdfReport.onclick=()=>{
  const url=URL.createObjectURL(new Blob([makePDF(currentReport)],{type:'application/pdf'}))
  const link=document.createElement('a')
  link.download='Cedar-Ridge-Demo-'+currentReport.name.replaceAll(' ','-')+'-'+fromDate.value+'-to-'+toDate.value+'.pdf'
- link.href=url;document.body.append(link);link.click();link.remove()
+ link.href=url;document.body.append(link);link.click();window.countDemoAction?.("pdf");link.remove()
  setTimeout(()=>URL.revokeObjectURL(url),60000)
 }
 // Fixed English demo strings use ASCII, so offsets equal byte lengths.

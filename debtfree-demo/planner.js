@@ -37,7 +37,7 @@ function chart(a,b){
 }
 function show(){
  const pair=[0,1].map(m=>calculate(m,extra)),a=pair[method],b=calculate(method,0),name=methods[method]
- for(const [id,arr,chosen] of [['methods',[0,1],method],['extra',extras,extra]])Array.from($(id).children).forEach((el,i)=>{el.setAttribute('aria-pressed',arr[i]===chosen);el.onclick=()=>{if(id==='methods')method=i;else extra=arr[i];show()}})
+ for(const [id,arr,chosen] of [['methods',[0,1],method],['extra',extras,extra]])Array.from($(id).children).forEach((el,i)=>{el.setAttribute('aria-pressed',arr[i]===chosen);el.onclick=()=>{if(id==='methods')method=i;else extra=arr[i];show();if(chosen!==arr[i])window.countDemoAction?.(id==="methods"?"strategy":"extra")}})
  set('payment','$'+a.budget/100);set('breakdown','$300 in minimums + $'+extra+' extra')
  set('priority',extra?'The first extra $'+extra+' goes to the '+(method?'Green card at 24% APR.':'Blue card with a $1,200 balance.'):'As each card is paid off, its payment rolls over to the next card.')
  set('finish',month(a.n));set('interest',cash(a.cost));set('savings',cash(b.cost-a.cost))
@@ -57,7 +57,7 @@ $('reset').onclick=()=>{method=1;extra=25;$('schedule').open=false;show()}
 $('print').onclick=()=>window.print()
 $('save').onclick=()=>{
  const link=document.createElement('a'),url=URL.createObjectURL(new Blob([makePDF(report)],{type:'application/pdf'}))
- link.href=url;link.download='DebtFree-demo-'+methods[method]+'-'+extra+'-extra.pdf';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)
+ link.href=url;link.download='DebtFree-demo-'+methods[method]+'-'+extra+'-extra.pdf';document.body.append(link);link.click();window.countDemoAction?.("pdf");link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)
 }
 show()
 window.addEventListener('resize',()=>chart(calculate(method,extra),calculate(method,0)))

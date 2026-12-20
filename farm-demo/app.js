@@ -33,7 +33,7 @@ kind.onchange()
 }
 confirmBtn.onclick=()=>{
 if(!help){
-if(add){let r=samples[sample.value];ledger.unshift(r);message(r[1]+' added · '+money(Math.abs(r[3])))}
+if(add){let r=samples[sample.value];ledger.unshift(r);window.countDemoAction?.("add");message(r[1]+' added · '+money(Math.abs(r[3])))}
 else{ledger=[...base];message('Original records restored')}
 filter=0;month.value='';render();if(!reports.hidden)runReport()
 }
