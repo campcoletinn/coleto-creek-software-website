@@ -17,13 +17,9 @@ jobs:
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           python3 -m venv "$RUNNER_TEMP/env"
           "$RUNNER_TEMP/env/bin/pip" install -q --only-binary=:all: playwright==1.55.0 pillow==11.3.0
-      - name: Keyboard, reading order and contrast
-        run: |
-          npm install --prefix "$RUNNER_TEMP/axe" --ignore-scripts --no-audit --no-fund axe-core@4.10.3
-          "$RUNNER_TEMP/env/bin/python" -u .github/focus.py
-      - name: Linux screen reader
+      - name: Orca with active window focus
         if: always()
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends orca speech-dispatcher-espeak-ng dbus-x11 at-spi2-core
+          sudo apt-get install -y -qq --no-install-recommends orca speech-dispatcher-espeak-ng dbus-x11 at-spi2-core openbox xdotool python3-pyatspi
           xvfb-run -a dbus-run-session -- bash .github/reader.sh

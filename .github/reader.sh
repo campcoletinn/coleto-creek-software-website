@@ -1,5 +1,7 @@
 set -eu
 export NO_AT_BRIDGE=0
+openbox >/dev/null 2>&1 &
+sleep 2
 gsettings set org.gnome.desktop.interface toolkit-accessibility true
 orca --version
 orca --help | grep -i debug
@@ -14,6 +16,9 @@ import os,pathlib,re
 p=pathlib.Path(os.environ['RUNNER_TEMP'])
 s=(p/'orca-debug').read_text(errors='replace') if (p/'orca-debug').exists() else ''
 print('READER trace length',len(s))
+print("READER hints",[l[:130] for l in s.splitlines() if re.search("ERROR|Exception|Traceback|not found|No active",l,re.I)][-8:])
+print("READER speech samples",[l[:180] for l in s.splitlines() if "SPEECH OUTPUT" in l][-6:])
+print("READER trace terms",[(k,s.lower().count(k.lower())) for k in ["chrome","invoice","Customer A","payoff","speech","focus"]])
 lines=[l for l in s.splitlines() if re.search(r'speech|speak|utterance',l,re.I)]
 for key in ['Open invoice 1001','Customer A','Print Invoice','Monthly payoff schedule']:
  print('READER',key,sum(key.lower() in l.lower() for l in lines))
