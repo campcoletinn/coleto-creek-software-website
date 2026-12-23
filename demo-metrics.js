@@ -18,6 +18,7 @@
   if (navigator.globalPrivacyControl || navigator.doNotTrack === '1') { status('Tracking off because of browser privacy settings.'); return }
   status('Ready.')
   const page = document.currentScript.dataset.page
+  if (!['home','support','farm_product','debt_product','asp_product','farm_open','debt_open','asp_open'].includes(page)) return
   const seen = new Set()
   function send(key) {
     if (seen.has(key)) return
@@ -36,9 +37,21 @@
   }
   document.addEventListener('visibilitychange', start)
   start()
+  if (page === 'asp_open') {
+    // Count interaction once per load, never send a button label, ID or record.
+    const used = () => { if (document.visibilityState === 'visible') send('asp_try') }
+    document.addEventListener('click', event => {
+      if (event.target.closest('button[data-page], [data-action]')) used()
+    }, true)
+    document.addEventListener('keydown', event => {
+      if (['Enter',' '].includes(event.key) && event.target.matches('tr[data-action]')) used()
+    }, true)
+  }
   if (page === 'farm_open' || page === 'debt_open') {
     const prefix = page.split('_')[0] + '_'
     window.countDemoAction = action => {
+      const allowed = page === 'farm_open' ? ['add','report','pdf'] : ['strategy','extra','schedule','pdf']
+      if (!allowed.includes(action)) return
       send(prefix + 'try')
       send(prefix + action)
     }
