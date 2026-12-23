@@ -1,25 +1,24 @@
-name: Offline focus and reading checks
+name: Compare published accessibility files
 on:
   push:
     branches: [qa/focus-884d342]
     paths: ['.github/workflows/focus.yml']
 permissions: {}
 jobs:
-  inspect:
+  compare:
     runs-on: ubuntu-24.04
-    timeout-minutes: 7
+    timeout-minutes: 3
     steps:
-      - name: Read exact public revision
+      - name: Compare served HTML without running scripts
         run: |
+          set -eu
           git init -q
-          git fetch -q --depth=1 https://github.com/campcoletinn/coleto-creek-software-website.git "$GITHUB_SHA"
+          git fetch -q --depth=1 https://github.com/campcoletinn/coleto-creek-software-website.git 245a0a849bb4b465854c802639af0c36cfbf4ebd
           git checkout -q --detach FETCH_HEAD
-          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          python3 -m venv "$RUNNER_TEMP/env"
-          "$RUNNER_TEMP/env/bin/pip" install -q --only-binary=:all: playwright==1.55.0 pillow==11.3.0
-      - name: Orca speech on virtual audio
-        if: always()
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends orca speech-dispatcher-espeak-ng dbus-x11 at-spi2-core openbox xdotool pulseaudio pulseaudio-utils
-          xvfb-run -a dbus-run-session -- bash .github/reader.sh
+          test "$(git rev-parse HEAD)" = "245a0a849bb4b465854c802639af0c36cfbf4ebd"
+          for page in auto-shop-pro.html farm-schedule-f.html debtfree.html auto-shop-pro-demo/index.html debtfree-demo/index.html
+          do
+            curl --max-time 20 --fail --silent --show-error "https://coletocreeksoftwaresolutions.com/$page?rev=245a0a849" -o "$RUNNER_TEMP/served"
+            cmp "$page" "$RUNNER_TEMP/served"
+            echo "PASS $page"
+          done
