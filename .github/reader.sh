@@ -1,0 +1,26 @@
+set -eu
+export NO_AT_BRIDGE=0
+gsettings set org.gnome.desktop.interface toolkit-accessibility true
+orca --version
+orca --help | grep -i debug
+orca --debug-file="$RUNNER_TEMP/orca-debug" --disable=braille --enable=speech >"$RUNNER_TEMP/orca-log" 2>&1 &
+pid=$!
+sleep 4
+"$RUNNER_TEMP/env/bin/python" -u .github/reader.py
+sleep 2
+kill "$pid" || true
+python3 - <<'PY'
+import os,pathlib,re
+p=pathlib.Path(os.environ['RUNNER_TEMP'])
+s=(p/'orca-debug').read_text(errors='replace') if (p/'orca-debug').exists() else ''
+print('READER trace length',len(s))
+lines=[l for l in s.splitlines() if re.search(r'speech|speak|utterance',l,re.I)]
+for key in ['Open invoice 1001','Customer A','Print Invoice','Monthly payoff schedule']:
+ print('READER',key,sum(key.lower() in l.lower() for l in lines))
+for l in lines:
+ if re.search('Open invoice 1001|Select Sample Customer A|Monthly payoff schedule',l,re.I) and re.search('SPEECH OUTPUT|Speaking|SPEECH:|utterance:',l,re.I):
+  print('VOICE',l[:145])
+if not s:
+ print('READER diagnostic', [x for x in (p/'orca-log').read_text().splitlines() if 'error' in x.lower()][:2])
+assert all(any(key.lower() in l.lower() for l in lines) for key in ['Open invoice 1001','Customer A','Monthly payoff schedule'])
+PY
