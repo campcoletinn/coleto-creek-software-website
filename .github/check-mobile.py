@@ -1,58 +1,34 @@
 from playwright.sync_api import sync_playwright
-from pathlib import Path
 import shutil
+from pathlib import Path
 origin='https://coletocreeksoftwaresolutions.com'
+demo=origin+'/auto-shop-pro-demo/index.html'
+metrics=origin+'/demo-metrics.js'
 qa='https://ccss-demo-counts.coletinn.workers.dev/qa'
-root=Path.cwd()
-errors=[]
-def test(browser,w,probe=False):
- ctx=browser.new_context(is_mobile=True,has_touch=True,viewport={'width':w,'height':820},service_workers='block')
- count=[]
- def route(r):
-  q=r.request
-  if q.url==qa and probe and not count and q.method=='POST' and q.post_data_buffer is None:
-   h=q.all_headers()
-   print('origin match',h.get('origin')==origin,'length',h.get('content-length'),'private headers absent',not set(h).intersection(['referer','authorization','cookie']))
-   assert not set(h).intersection(['referer','authorization','cookie'])
-   count.append(1)
-   return r.continue_()
-  if q.url==qa:return r.abort()
-  if q.url in [origin+'/auto-shop-pro-demo/index.html',origin+'/demo-metrics.js']:
-   return r.fulfill(path=root/q.url[len(origin)+1:])
-  return r.abort()
+calls=[];acks=[];blocked=[]
+def route(r):
+ q=r.request
+ if q.method=='GET' and q.url.split('#')[0] in (demo,metrics):return r.continue_()
+ if q.url==qa and q.method=='POST' and q.post_data_buffer is None and len(calls)<3:
+  calls.append(1)
+  assert not set(q.all_headers()).intersection(['cookie','referer','authorization'])
+  return r.continue_()
+ if q.method!='GET':blocked.append(q.method)
+ return r.abort()
+with sync_playwright() as d:
+ b=d.chromium.launch(executable_path=shutil.which('google-chrome'))
+ ctx=b.new_context(has_touch=True,is_mobile=True,viewport={'width':390,'height':844},service_workers='block')
  ctx.route('**/*',route)
- p=ctx.new_page();p.set_default_timeout(6000)
- if probe:
-  c=ctx.new_cdp_session(p);c.send('Network.enable')
-  def status(e):
-   h={k.lower():v for k,v in e['headers'].items()}
-   print('response',e['statusCode'],'cors',h.get('access-control-allow-origin')==origin,'content type',h.get('content-type'),'challenge',h.get('cf-mitigated')=='challenge')
-  c.on('Network.responseReceivedExtraInfo',status)
-  c.on('Network.loadingFailed',lambda e:print('failure',e.get('errorText'),e.get('corsErrorStatus',{}).get('corsError')))
- p.goto(origin+'/auto-shop-pro-demo/index.html#ccss-test')
- if probe:
-  p.wait_for_function("document.querySelector('#ccss-status').innerText.match(/received|unavailable|HTTP/g)?.length===2")
-  print('QA single probe',p.inner_text('#ccss-status'),len(count))
- else:
-  def fit(label):
-   dims=p.evaluate('[innerWidth,document.documentElement.scrollWidth]')
-   if dims!=[w,w]:errors.append((w,label,dims))
-   for el in p.locator('.table-wrap').all():
-    assert el.evaluate('e=>e.clientWidth>0 && e.getBoundingClientRect().right<=innerWidth && getComputedStyle(e).overflowX==="auto"')
-  fit('dashboard')
-  p.tap('[data-action=new]');p.tap('[data-action=addLabor]');fit('estimate')
-  p.tap('[data-action=convert]');fit('invoice')
-  for i in range(1,p.locator('nav button').count()):
-   if i==2:continue
-   p.tap('nav button[data-page="'+str(i)+'"]');fit('nav'+str(i))
-  print('Layout checked',w)
- ctx.close()
-with sync_playwright() as driver:
- b=driver.chromium.launch(executable_path=shutil.which('google-chrome'))
- for w in [320,360,390,700,768]:
-  try:test(b,w)
-  except Exception as e:errors.append((w,str(e)[:150]))
- print('Layout failures',errors)
- test(b,390,True)
+ p=ctx.new_page();p.set_default_timeout(10000)
+ p.on('response',lambda r:acks.append(r.status) if r.url==qa else None)
+ c=ctx.new_cdp_session(p);c.send('Network.enable')
+ c.on('Network.responseReceivedExtraInfo',lambda e:print('response',e['statusCode']))
+ with p.expect_response(metrics) as m:
+  result=p.goto(demo+'#ccss-test')
+ print('Exact HTML',result.body()==Path('auto-shop-pro-demo/index.html').read_bytes(),'exact script',m.value.body()==Path('demo-metrics.js').read_bytes())
+ p.tap('[data-action=new]')
+ p.wait_for_function("document.querySelector('#ccss-status').innerText.match(/received|unavailable|HTTP/g)?.length===3")
+ status=p.inner_text('#ccss-status')
+ print('DELIVERY',len(calls),acks,blocked,status)
+ assert len(calls)==3 and acks==[204]*3 and not blocked and all(k+' received.' in status for k in ['entry','asp_open','asp_try'])
  b.close()
- assert not errors

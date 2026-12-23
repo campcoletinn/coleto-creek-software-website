@@ -1,4 +1,4 @@
-name: Shop layout and QA response diagnosis
+name: Live excluded delivery receipt
 on:
   push:
     branches: [qa/demo-mobile-1683c0b]
