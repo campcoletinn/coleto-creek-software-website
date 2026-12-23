@@ -30,7 +30,6 @@ with sync_playwright() as pw:
   subprocess.run(['xdotool','key','Tab']);p.wait_for_timeout(600)
   subprocess.run(['xdotool','key','shift+Tab']);p.wait_for_timeout(1000)
  p.goto(base+'auto-shop-pro-demo/index.html');activate()
- subprocess.run(['/usr/bin/python3','-c','import pyatspi;print("READER apps", [a.name for a in pyatspi.Registry.getDesktop(0)])'],timeout=8)
  speak('tr[data-action=invoice] button')
  p.focus('tr[data-action=invoice] button');p.keyboard.press('Enter');speak('[data-action=printDocument]')
  p.click('nav button[data-page="1"]');speak('tr[data-action=selectCustomer] button')

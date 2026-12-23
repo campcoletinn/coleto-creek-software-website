@@ -17,7 +17,9 @@ jobs:
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           python3 -m venv "$RUNNER_TEMP/env"
           "$RUNNER_TEMP/env/bin/pip" install -q --only-binary=:all: playwright==1.55.0 pillow==11.3.0
-      - name: Orca with active window focus
+      - name: Verify revised focus styling and doubled scale
+        run: '"$RUNNER_TEMP/env/bin/python" -u .github/zoom.py'
+      - name: Read three named controls with Orca
         if: always()
         run: |
           sudo apt-get update -qq
