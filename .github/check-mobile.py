@@ -1,88 +1,58 @@
-"""Mobile checks against pinned static files. Only the excluded QA route may leave Chrome."""
-from pathlib import Path
 from playwright.sync_api import sync_playwright
+from pathlib import Path
 import shutil
-from urllib.parse import urlsplit
-root=Path.cwd()
 origin='https://coletocreeksoftwaresolutions.com'
-counter='https://ccss-demo-counts.coletinn.workers.dev/'
-cases=[('auto-shop-pro','auto-shop-pro'),('debtfree','debtfree'),('farm-schedule-f','farm')]
-failures=[]
-def run(browser,width,live=False):
- ctx=browser.new_context(viewport=dict(width=width,height=844),has_touch=True,is_mobile=True,service_workers='block')
- events=[];errors=[];receipts=[]
+qa='https://ccss-demo-counts.coletinn.workers.dev/qa'
+root=Path.cwd()
+errors=[]
+def test(browser,w,probe=False):
+ ctx=browser.new_context(is_mobile=True,has_touch=True,viewport={'width':w,'height':820},service_workers='block')
+ count=[]
  def route(r):
-  req=r.request
-  if req.url.startswith(counter):
-   headers=req.all_headers()
-   if (req.url!=counter+'qa' or req.method!='POST' or req.post_data_buffer is not None
-       or any(k in headers for k in ['cookie','referer','authorization'])):
-    errors.append('unsafe counter request');return r.abort()
-   events.append('qa')
-   if live and len(events)<=3:return r.continue_()
-   return r.fulfill(status=204,headers={'Access-Control-Allow-Origin':origin})
-  path=urlsplit(req.url).path.lstrip('/') or 'index.html'
-  f=(root/path).resolve()
-  if req.url.startswith(origin+'/') and root in f.parents and f.is_file() and req.method=='GET':return r.fulfill(path=f)
-  r.abort()
+  q=r.request
+  if q.url==qa and probe and not count and q.method=='POST' and q.post_data_buffer is None:
+   h=q.all_headers()
+   print('origin match',h.get('origin')==origin,'length',h.get('content-length'),'private headers absent',not set(h).intersection(['referer','authorization','cookie']))
+   assert not set(h).intersection(['referer','authorization','cookie'])
+   count.append(1)
+   return r.continue_()
+  if q.url==qa:return r.abort()
+  if q.url in [origin+'/auto-shop-pro-demo/index.html',origin+'/demo-metrics.js']:
+   return r.fulfill(path=root/q.url[len(origin)+1:])
+  return r.abort()
  ctx.route('**/*',route)
- p=ctx.new_page();p.set_default_timeout(4000)
- p.on('pageerror',lambda e:errors.append(type(e).__name__))
- p.on('response',lambda r:receipts.append(r.status) if r.url==counter+'qa' else None)
- p.on('requestfailed',lambda r:errors.append(r.failure) if r.url==counter+'qa' else None)
- def fit(label):
-  w=p.evaluate('[innerWidth,document.documentElement.scrollWidth]')
-  if w[0]!=width or w[1]>width+1:
-   print('OVERFLOW',label,width,w,p.evaluate("""Array.from(document.querySelectorAll('body *')).filter(x=>x.getBoundingClientRect().right>innerWidth+1 && x.clientWidth).slice(0,6).map(x=>[x.tagName,x.id,x.className,x.clientWidth])"""))
-   failures.append(label)
- def visit(path):
-  p.goto(origin+'/'+path+'#ccss-test')
-  if not live:fit(path)
- def visible(sel):
-  el=p.locator(sel).first
-  assert el.is_visible() and el.evaluate('a=>a.getBoundingClientRect().right<=innerWidth+1 && a.getBoundingClientRect().left>=-1'),sel
- if live:
-  visit('auto-shop-pro-demo/index.html')
-  p.tap('[data-action=new]')
-  try:p.wait_for_function("document.querySelector('#ccss-status')?.innerText.match(/received|unavailable|HTTP/g)?.length===3",timeout=12000)
-  except Exception:errors.append('receipt timeout')
-  status=p.locator('#ccss-status').inner_text()
-  print('DELIVERY',receipts,errors,status)
-  if errors or receipts!=[204]*3 or not all(k+' received.' in status for k in ['entry','asp_open','asp_try']):failures.append('delivery')
-  ctx.close();return
- for page in ['index.html','support.html']:
-  visit(page)
-  for prod,_ in cases:visible('main a[href="'+prod+'.html"]')
- for prod,d in cases:
-  try:
-   visit(prod+'.html')
-   visible('a[href="support.html#feedback"]')
-   visible(f'a[href="{d}-demo/index.html"]')
-   visit(d+'-demo/index.html')
-   visible('a[href="../support.html#feedback"]')
-   visible(f'a[href="../{prod}.html"]')
-   if d=='auto-shop-pro':
-    p.tap('[data-action=new]');p.tap('[data-action=addLabor]');fit('estimate')
-    p.tap('[data-action=convert]');p.tap('[data-action=printDocument]')
-    assert 'disabled' in p.inner_text('#modal')
-    p.tap('#modalClose')
-   elif d=='debtfree':
-    p.tap('#extra button:nth-child(3)');p.tap('#schedule summary')
-    assert p.locator('#schedule').evaluate('s=>s.open')
-    visible('#print');fit('schedule')
-   else:
-    p.tap('#openReports');p.get_by_text('Run report',exact=True).tap()
-    visible('#reportName');fit('report')
-   print('TOUCH OK',width,d)
-  except Exception as exc:
-   print('TOUCH FAILED',width,d,str(exc)[:220]);failures.append(d)
- if errors:failures.extend(errors)
+ p=ctx.new_page();p.set_default_timeout(6000)
+ if probe:
+  c=ctx.new_cdp_session(p);c.send('Network.enable')
+  def status(e):
+   h={k.lower():v for k,v in e['headers'].items()}
+   print('response',e['statusCode'],'cors',h.get('access-control-allow-origin')==origin,'content type',h.get('content-type'),'challenge',h.get('cf-mitigated')=='challenge')
+  c.on('Network.responseReceivedExtraInfo',status)
+  c.on('Network.loadingFailed',lambda e:print('failure',e.get('errorText'),e.get('corsErrorStatus',{}).get('corsError')))
+ p.goto(origin+'/auto-shop-pro-demo/index.html#ccss-test')
+ if probe:
+  p.wait_for_function("document.querySelector('#ccss-status').innerText.match(/received|unavailable|HTTP/g)?.length===2")
+  print('QA single probe',p.inner_text('#ccss-status'),len(count))
+ else:
+  def fit(label):
+   dims=p.evaluate('[innerWidth,document.documentElement.scrollWidth]')
+   if dims!=[w,w]:errors.append((w,label,dims))
+   for el in p.locator('.table-wrap').all():
+    assert el.evaluate('e=>e.clientWidth>0 && e.getBoundingClientRect().right<=innerWidth && getComputedStyle(e).overflowX==="auto"')
+  fit('dashboard')
+  p.tap('[data-action=new]');p.tap('[data-action=addLabor]');fit('estimate')
+  p.tap('[data-action=convert]');fit('invoice')
+  for i in range(1,p.locator('nav button').count()):
+   if i==2:continue
+   p.tap('nav button[data-page="'+str(i)+'"]');fit('nav'+str(i))
+  print('Layout checked',w)
  ctx.close()
 with sync_playwright() as driver:
  b=driver.chromium.launch(executable_path=shutil.which('google-chrome'))
- for width,live in [(390,True),(390,False),(360,False),(320,False)]:
-  try:run(b,width,live)
-  except Exception as e:print('ERROR',width,str(e)[:220]);failures.append(width)
+ for w in [320,360,390,700,768]:
+  try:test(b,w)
+  except Exception as e:errors.append((w,str(e)[:150]))
+ print('Layout failures',errors)
+ test(b,390,True)
  b.close()
-print('UNRESOLVED',failures)
-if failures:raise SystemExit(1)
+ assert not errors

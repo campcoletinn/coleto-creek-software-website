@@ -1,4 +1,4 @@
-name: Demo mobile and delivery check
+name: Shop layout and QA response diagnosis
 on:
   push:
     branches: [qa/demo-mobile-1683c0b]
