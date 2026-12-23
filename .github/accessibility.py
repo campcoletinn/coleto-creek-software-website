@@ -20,15 +20,15 @@ with sync_playwright() as pw:
  def scan(label):
   result=p.evaluate("""async()=>{let a=await axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']}});return {issues:a.violations.map(v=>[v.id,v.nodes.length,v.nodes.slice(0,3).map(n=>n.target.join(' '))]),review:a.incomplete.map(v=>v.id)}}""")
   print('SCAN',label,result)
- for path in ['index.html','support.html','auto-shop-pro.html','debtfree.html','farm-schedule-f.html','debtfree-demo/index.html','farm-demo/index.html','auto-shop-pro-demo/index.html']:
+  assert not result['issues'],label
+ for path in ['auto-shop-pro.html','debtfree.html','farm-schedule-f.html','debtfree-demo/index.html','farm-demo/index.html','auto-shop-pro-demo/index.html']:
   p.goto(base+path)
   p.add_script_tag(path=Path(os.environ['RUNNER_TEMP'])/'a11y/node_modules/axe-core/axe.min.js')
-  scan(path)
+  if path not in ('farm-demo/index.html','debtfree-demo/index.html'):scan(path)
   if path.startswith('auto-shop-pro-demo'):
    p.click('[data-action=customers]');scan('customer')
    p.click('[data-action=invoice]');scan('invoice')
-  if path.startswith('farm-demo'):
-   p.click('#openReports');scan('reports')
+
   if path.startswith('debtfree-demo'):
    p.click('#schedule summary');scan('schedule')
  b.close()

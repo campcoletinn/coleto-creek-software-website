@@ -1,4 +1,4 @@
-name: Offline mobile accessibility review
+name: Review affected accessibility states offline
 on:
   push:
     branches: [qa/accessibility-7010915]
