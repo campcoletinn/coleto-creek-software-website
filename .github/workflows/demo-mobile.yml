@@ -1,23 +1,18 @@
-name: Live excluded delivery receipt
+name: Published demo byte comparison
 on:
   push:
     branches: [qa/demo-mobile-1683c0b]
     paths: ['.github/workflows/demo-mobile.yml']
 permissions: {}
 jobs:
-  mobile:
+  verify:
     runs-on: ubuntu-24.04
-    timeout-minutes: 4
+    timeout-minutes: 2
     steps:
-      - name: Check pinned site with system Chrome
+      - name: Compare published HTML to tested revision without running analytics
         shell: bash
         run: |
           set -eu
-          git init -q
-          git fetch -q --depth=1 https://github.com/campcoletinn/coleto-creek-software-website.git "$GITHUB_SHA"
-          git checkout -q --detach FETCH_HEAD
-          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          google-chrome --version
-          python3 -m venv "$RUNNER_TEMP/mobile"
-          "$RUNNER_TEMP/mobile/bin/pip" install --disable-pip-version-check --only-binary=:all: --quiet playwright==1.55.0
-          "$RUNNER_TEMP/mobile/bin/python" -u .github/check-mobile.py
+          url="https://coletocreeksoftwaresolutions.com/auto-shop-pro-demo/index.html?rev=7010915"
+          curl --max-time 25 --fail --silent --show-error "$url" -o served
+          echo "$(printf %s '45c2b6e6a2390a2f917b6cbe1befd45936db17dd987df85945747db40fd70934')  served" | sha256sum -c -
